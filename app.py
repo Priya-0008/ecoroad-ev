@@ -19,21 +19,112 @@ st.set_page_config(
     layout="wide"
 )
 
-st.title("🌱 EcoRoad-EV")
 
-st.subheader(
-    "Intelligent Road Assessment and Energy-Efficient EV Travel"
-)
+# ==================================================
+# 2. PROFESSIONAL HOMEPAGE
+# ==================================================
 
 st.markdown("""
-EcoRoad-EV combines Computer Vision, Deep Learning and
-Machine Learning to assess road damage and estimate
-electric vehicle energy consumption.
-""")
+<style>
+.hero {
+    background: linear-gradient(120deg, #103c2c, #16734b);
+    padding: 35px 30px;
+    border-radius: 18px;
+    color: white;
+    margin-bottom: 22px;
+}
+.hero h1 {
+    color: white;
+    font-size: 42px;
+    margin-bottom: 8px;
+}
+.hero p {
+    color: #e1f5e9;
+    font-size: 17px;
+}
+.hero-tag {
+    display: inline-block;
+    background: #d8f3dc;
+    color: #14532d;
+    padding: 6px 13px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: bold;
+    margin-bottom: 12px;
+}
+</style>
+
+<div class="hero">
+    <div class="hero-tag">🌱 GREEN AI CAPSTONE PROJECT</div>
+    <h1>EcoRoad-EV</h1>
+    <p><b>Smarter Roads. Greener Journeys.</b></p>
+    <p>
+    An intelligent framework combining Computer Vision,
+    Deep Learning, Machine Learning and Generative AI
+    to assess road damage and estimate electric vehicle
+    energy consumption.
+    </p>
+</div>
+""", unsafe_allow_html=True)
+
+st.markdown("### Explore the EcoRoad-EV platform")
+
+st.write(
+    "A unified platform designed to support road condition "
+    "assessment and energy-aware electric mobility."
+)
+
+c1, c2, c3, c4 = st.columns(4)
+
+with c1:
+    st.metric("Detection Classes", "4")
+    st.caption("Road damage identification")
+
+with c2:
+    st.metric("Road Model", "YOLO11n")
+    st.caption("Lightweight object detection")
+
+with c3:
+    st.metric("EV Prediction", "Random Forest")
+    st.caption("Energy consumption estimation")
+
+with c4:
+    st.metric("AI Assistant", "Gemini")
+    st.caption("Generative AI explanations")
+
+st.divider()
+
+st.markdown("### Application Modules")
+
+m1, m2, m3 = st.columns(3)
+
+with m1:
+    st.markdown("**🛣️ Road Damage Detection**")
+    st.caption("Identify potholes and different types of road cracks.")
+
+with m2:
+    st.markdown("**⚡ EV Energy Prediction**")
+    st.caption("Estimate energy consumption using vehicle and driving details.")
+
+with m3:
+    st.markdown("**🌍 Scenario Comparison**")
+    st.caption("Compare estimated energy use across driving scenarios.")
+
+m4, m5 = st.columns(2)
+
+with m4:
+    st.markdown("**📊 Green AI Dashboard**")
+    st.caption("Explore model performance and computational efficiency.")
+
+with m5:
+    st.markdown("**🤖 GenAI Assistant**")
+    st.caption("Ask questions about predictions and project results.")
+
+st.divider()
 
 
 # ==================================================
-# 2. MODEL PATHS
+# 3. MODEL PATHS
 # ==================================================
 
 ROAD_MODEL_PATH = "models/best.pt"
@@ -47,7 +138,7 @@ EV_MODEL_PATH = "/tmp/ev_energy_model.pkl"
 
 
 # ==================================================
-# 3. LOAD TRAINED MODELS
+# 4. LOAD TRAINED MODELS
 # ==================================================
 
 @st.cache_resource
@@ -69,7 +160,7 @@ def load_ev_model():
 
 
 # ==================================================
-# 4. EV INPUT OPTIONS
+# 5. EV INPUT OPTIONS
 # ==================================================
 
 CITY_ROAD_TYPES = [
@@ -99,7 +190,7 @@ DRIVING_OPTIONS = {
 
 
 # ==================================================
-# 5. EV INPUT FUNCTION
+# 6. EV INPUT FUNCTION
 # ==================================================
 
 def get_ev_inputs(key_prefix="ev"):
@@ -248,7 +339,7 @@ def get_ev_inputs(key_prefix="ev"):
 
 
 # ==================================================
-# 6. ENERGY PREDICTION
+# 7. ENERGY PREDICTION
 # ==================================================
 
 def predict_energy(ev_model, features):
@@ -263,7 +354,7 @@ def predict_energy(ev_model, features):
 
 
 # ==================================================
-# 7. ROAD CONDITION ASSESSMENT
+# 8. ROAD CONDITION ASSESSMENT
 # ==================================================
 
 def assess_road_condition(result, road_model):
@@ -310,7 +401,7 @@ def assess_road_condition(result, road_model):
 
 
 # ==================================================
-# 8. GEMINI CLIENT AND RETRY FUNCTION
+# 9. GEMINI CLIENT AND RETRY FUNCTION
 # ==================================================
 
 @st.cache_resource
@@ -377,7 +468,7 @@ def generate_gemini_response(client, prompt):
 
 
 # ==================================================
-# 9. APPLICATION TABS
+# 10. APPLICATION TABS
 # ==================================================
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -1097,7 +1188,19 @@ Answer accurately using the available information.
 
 st.divider()
 
-st.caption(
-    "EcoRoad-EV | Green AI Capstone Project | "
-    "Computer Vision + Deep Learning + EV Energy Prediction + GenAI"
+st.markdown(
+    """
+    <div style="text-align:center; padding:12px;">
+        <h4>🌱 EcoRoad-EV</h4>
+        <p>Smarter Roads. Greener Journeys.</p>
+        <p>
+        Green AI Capstone Project |
+        Computer Vision |
+        Deep Learning |
+        EV Energy Prediction |
+        Generative AI
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True
 )
