@@ -59,7 +59,7 @@ def load_ev_model():
 
 
 # --------------------------------------------------
-# EV INPUTS
+# EV INPUT OPTIONS
 # --------------------------------------------------
 
 CITY_ROAD_TYPES = [
@@ -88,69 +88,110 @@ DRIVING_OPTIONS = {
 }
 
 
-def get_ev_inputs():
+# --------------------------------------------------
+# EV INPUT FUNCTION WITH UNIQUE WIDGET KEYS
+# --------------------------------------------------
+
+def get_ev_inputs(key_prefix="ev"):
+
     st.markdown("### Enter vehicle details")
 
     c1, c2, c3 = st.columns(3)
 
     with c1:
         battery = st.number_input(
-            "Battery capacity (kWh)", 14.7, 108.0, 40.0
+            "Battery capacity (kWh)", 14.7, 108.0, 40.0,
+            key=f"{key_prefix}_battery"
         )
+
         motor = st.number_input(
-            "Motor power (kW)", 10.0, 300.0, 100.0
+            "Motor power (kW)", 10.0, 300.0, 100.0,
+            key=f"{key_prefix}_motor"
         )
+
         weight = st.number_input(
-            "Vehicle weight (kg)", 500.0, 3000.0, 1500.0
+            "Vehicle weight (kg)", 500.0, 3000.0, 1500.0,
+            key=f"{key_prefix}_weight"
         )
+
         drag = st.number_input(
-            "Drag coefficient (Cd)", 0.20, 0.60, 0.30
+            "Drag coefficient (Cd)", 0.20, 0.60, 0.30,
+            key=f"{key_prefix}_drag"
         )
+
         frontal = st.number_input(
-            "Frontal area (m²)", 1.0, 4.0, 2.3
+            "Frontal area (m²)", 1.0, 4.0, 2.3,
+            key=f"{key_prefix}_frontal"
         )
+
         rolling = st.number_input(
-            "Rolling resistance (Cr)", 0.005, 0.03, 0.012
+            "Rolling resistance (Cr)", 0.005, 0.03, 0.012,
+            key=f"{key_prefix}_rolling"
         )
 
     with c2:
         efficiency = st.number_input(
-            "Motor efficiency (%)", 70.0, 99.0, 90.0
+            "Motor efficiency (%)", 70.0, 99.0, 90.0,
+            key=f"{key_prefix}_efficiency"
         )
+
         speed = st.number_input(
-            "Average driving speed (km/h)", 5.0, 120.0, 40.0
+            "Average driving speed (km/h)", 5.0, 120.0, 40.0,
+            key=f"{key_prefix}_speed"
         )
+
         temperature = st.number_input(
-            "Ambient temperature (°C)", -5.0, 50.0, 25.0
+            "Ambient temperature (°C)", -5.0, 50.0, 25.0,
+            key=f"{key_prefix}_temperature"
         )
-        ac = st.selectbox("AC usage", ["Off", "On"])
+
+        ac = st.selectbox(
+            "AC usage", ["Off", "On"],
+            key=f"{key_prefix}_ac"
+        )
+
         terrain = st.selectbox(
-            "Terrain", list(TERRAIN_OPTIONS.keys())
+            "Terrain", list(TERRAIN_OPTIONS.keys()),
+            key=f"{key_prefix}_terrain"
         )
+
         traffic = st.selectbox(
-            "Traffic condition", list(TRAFFIC_OPTIONS.keys())
+            "Traffic condition", list(TRAFFIC_OPTIONS.keys()),
+            key=f"{key_prefix}_traffic"
         )
 
     with c3:
         driving = st.selectbox(
-            "Driving style", list(DRIVING_OPTIONS.keys())
+            "Driving style", list(DRIVING_OPTIONS.keys()),
+            key=f"{key_prefix}_driving"
         )
+
         passengers = st.number_input(
-            "Number of passengers", 1, 8, 2
+            "Number of passengers", 1, 8, 2,
+            key=f"{key_prefix}_passengers"
         )
+
         battery_age = st.number_input(
-            "Battery age (years)", 0.0, 20.0, 2.0
+            "Battery age (years)", 0.0, 20.0, 2.0,
+            key=f"{key_prefix}_battery_age"
         )
+
         tyre_pressure = st.number_input(
-            "Tyre pressure deviation (psi)", 0.0, 15.0, 2.0
+            "Tyre pressure deviation (psi)", 0.0, 15.0, 2.0,
+            key=f"{key_prefix}_tyre_pressure"
         )
+
         city_road = st.selectbox(
-            "City / road type", CITY_ROAD_TYPES
+            "City / road type", CITY_ROAD_TYPES,
+            key=f"{key_prefix}_city_road"
         )
 
     distance = st.number_input(
-        "Trip distance (km)", min_value=1.0,
-        max_value=1000.0, value=20.0
+        "Trip distance (km)",
+        min_value=1.0,
+        max_value=1000.0,
+        value=20.0,
+        key=f"{key_prefix}_distance"
     )
 
     features = {
@@ -176,9 +217,16 @@ def get_ev_inputs():
     return features, distance
 
 
+# --------------------------------------------------
+# ENERGY PREDICTION FUNCTION
+# --------------------------------------------------
+
 def predict_energy(ev_model, features):
+
     input_df = pd.DataFrame([features])
+
     prediction = float(ev_model.predict(input_df)[0])
+
     return max(0.0, prediction)
 
 
@@ -193,12 +241,15 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "📊 Green AI"
 ])
 
+
 # --------------------------------------------------
 # TAB 1: ROAD DAMAGE DETECTION
 # --------------------------------------------------
 
 with tab1:
+
     st.header("Road Damage Detection")
+
     st.write(
         "Upload a road image to identify longitudinal cracks, "
         "transverse cracks, alligator cracks and potholes."
@@ -210,6 +261,7 @@ with tab1:
     )
 
     if uploaded_file is not None:
+
         image = Image.open(uploaded_file).convert("RGB")
 
         st.image(
@@ -219,22 +271,33 @@ with tab1:
         )
 
         if st.button("Detect Road Damage", type="primary"):
+
             if not os.path.exists(ROAD_MODEL_PATH):
-                st.error("Road model not found. Check models/best.pt.")
+
+                st.error(
+                    "Road model not found. Check models/best.pt."
+                )
+
             else:
+
                 try:
+
                     with st.spinner("Analysing road image..."):
+
                         road_model = load_road_model()
 
                         start_time = time.perf_counter()
+
                         result = road_model.predict(
                             image,
                             conf=0.10,
                             verbose=False
                         )[0]
+
                         elapsed = time.perf_counter() - start_time
 
                     st.subheader("Detection result")
+
                     st.image(
                         result.plot(),
                         channels="BGR",
@@ -248,11 +311,15 @@ with tab1:
                     )
 
                     if result.boxes is not None and len(result.boxes) > 0:
+
                         counts = {}
 
                         for box in result.boxes:
+
                             class_id = int(box.cls[0])
+
                             confidence = float(box.conf[0])
+
                             class_name = road_model.names[class_id]
 
                             counts[class_name] = (
@@ -271,6 +338,7 @@ with tab1:
                         st.write("Detection counts:", counts)
 
                     else:
+
                         st.info(
                             "No road damage was detected at the selected "
                             "confidence threshold. This does not guarantee "
@@ -278,6 +346,7 @@ with tab1:
                         )
 
                 except Exception as error:
+
                     st.error(f"Detection error: {error}")
 
 
@@ -286,18 +355,25 @@ with tab1:
 # --------------------------------------------------
 
 with tab2:
+
     st.header("EV Energy Consumption Prediction")
+
     st.write(
         "Estimate energy consumption using vehicle specifications "
         "and driving conditions."
     )
 
     try:
+
         ev_model = load_ev_model()
-        features, distance = get_ev_inputs()
+
+        # Unique prefix for EV Energy tab
+        features, distance = get_ev_inputs("ev")
 
         if st.button("Predict EV Energy", type="primary"):
+
             consumption = predict_energy(ev_model, features)
+
             total_energy = consumption * distance
 
             st.subheader("Prediction results")
@@ -308,10 +384,12 @@ with tab2:
                 "Estimated energy consumption",
                 f"{consumption:.3f} kWh/km"
             )
+
             c2.metric(
                 "Trip distance",
                 f"{distance:.1f} km"
             )
+
             c3.metric(
                 "Estimated trip energy",
                 f"{total_energy:.2f} kWh"
@@ -323,14 +401,16 @@ with tab2:
             )
 
     except Exception as error:
+
         st.error(f"Could not load EV prediction model: {error}")
 
 
 # --------------------------------------------------
-# TAB 3: SCENARIO COMPARISON
+# TAB 3: ENERGY-AWARE ROUTE SCENARIO COMPARISON
 # --------------------------------------------------
 
 with tab3:
+
     st.header("Energy-Aware Route Scenario Comparison")
 
     st.warning(
@@ -339,22 +419,28 @@ with tab3:
     )
 
     try:
+
         ev_model = load_ev_model()
-        base_features, distance = get_ev_inputs()
+
+        # Different prefix prevents duplicate widget IDs
+        base_features, distance = get_ev_inputs("route")
 
         scenarios = {
+
             "Eco driving scenario": {
                 "avg_driving_speed_kmh": 30,
                 "traffic_condition": 0,
                 "driving_style": 0,
                 "terrain_type": 0
             },
+
             "Normal driving scenario": {
                 "avg_driving_speed_kmh": 40,
                 "traffic_condition": 1,
                 "driving_style": 1,
                 "terrain_type": 1
             },
+
             "Heavy traffic / hilly scenario": {
                 "avg_driving_speed_kmh": 25,
                 "traffic_condition": 2,
@@ -363,26 +449,41 @@ with tab3:
             }
         }
 
-        if st.button("Compare Driving Scenarios", type="primary"):
+        if st.button(
+            "Compare Driving Scenarios",
+            type="primary"
+        ):
+
             comparison = []
 
             for name, changes in scenarios.items():
+
                 scenario_features = base_features.copy()
+
                 scenario_features.update(changes)
 
                 energy_per_km = predict_energy(
-                    ev_model, scenario_features
+                    ev_model,
+                    scenario_features
                 )
 
                 comparison.append({
+
                     "Scenario": name,
-                    "Predicted kWh/km": round(energy_per_km, 3),
+
+                    "Predicted kWh/km": round(
+                        energy_per_km, 3
+                    ),
+
                     "Trip energy (kWh)": round(
                         energy_per_km * distance, 2
                     )
+
                 })
 
             comparison_df = pd.DataFrame(comparison)
+
+            st.subheader("Scenario comparison results")
 
             st.dataframe(
                 comparison_df,
@@ -399,16 +500,17 @@ with tab3:
                 f"({best['Trip energy (kWh)']:.2f} kWh)."
             )
 
-
     except Exception as error:
+
         st.error(f"Scenario comparison error: {error}")
 
 
 # --------------------------------------------------
-# TAB 4: GREEN AI DASHBOARD
+# TAB 4: GREEN AI PERFORMANCE DASHBOARD
 # --------------------------------------------------
 
 with tab4:
+
     st.header("Green AI Performance Dashboard")
 
     st.write(
@@ -419,25 +521,47 @@ with tab4:
     c1, c2, c3 = st.columns(3)
 
     c1.metric("Road model", "YOLO11n")
+
     c2.metric("Parameters", "2.60 million")
+
     c3.metric("Computational complexity", "6.4 GFLOPs")
 
     st.subheader("Road model test performance")
 
     metrics = pd.DataFrame({
-        "Metric": ["Precision", "Recall", "mAP50", "mAP50-95"],
-        "Score": [55.38, 45.99, 47.18, 23.66]
+
+        "Metric": [
+            "Precision",
+            "Recall",
+            "mAP50",
+            "mAP50-95"
+        ],
+
+        "Score": [
+            55.38,
+            45.99,
+            47.18,
+            23.66
+        ]
+
     })
 
-    st.dataframe(metrics, use_container_width=True, hide_index=True)
+    st.dataframe(
+        metrics,
+        use_container_width=True,
+        hide_index=True
+    )
 
     st.subheader("Measured inference speed")
+
     st.write("On Google Colab Tesla T4 GPU:")
 
     c1, c2, c3 = st.columns(3)
 
     c1.metric("Preprocessing", "1.2 ms")
+
     c2.metric("Inference", "3.5 ms")
+
     c3.metric("Postprocessing", "1.1 ms")
 
     st.caption(
@@ -460,6 +584,7 @@ with tab4:
         "independently measured real-world trip data. Energy predictions "
         "should therefore be interpreted as estimates."
     )
+
 
 # --------------------------------------------------
 # FOOTER
