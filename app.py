@@ -236,39 +236,22 @@ def get_ev_inputs(key_prefix="ev"):
     )
 
     features = {
-
         "battery_capacity_kWh": battery,
-
         "motor_power_kW": motor,
-
         "vehicle_weight_kg": weight,
-
         "drag_coefficient_Cd": drag,
-
         "frontal_area_m2": frontal,
-
         "rolling_resistance_Cr": rolling,
-
         "motor_efficiency_pct": efficiency,
-
         "avg_driving_speed_kmh": speed,
-
         "ambient_temperature_C": temperature,
-
         "ac_usage": 0 if ac == "Off" else 1,
-
         "terrain_type": TERRAIN_OPTIONS[terrain],
-
         "traffic_condition": TRAFFIC_OPTIONS[traffic],
-
         "driving_style": DRIVING_OPTIONS[driving],
-
         "passengers": passengers,
-
         "battery_age_years": battery_age,
-
         "tyre_pressure_deviation_psi": tyre_pressure,
-
         "city_road_type": city_road
     }
 
@@ -296,30 +279,20 @@ def predict_energy(ev_model, features):
 
 def assess_road_condition(result, road_model):
 
-    # Class weights are heuristic severity weights.
-    # They are not calibrated engineering measurements.
-
     severity_weights = {
-
         "pothole": 40,
-
         "alligator_crack": 30,
-
         "longitudinal_crack": 20,
-
         "transverse_crack": 15
     }
 
     damage_penalty = 0
-
     damage_counts = {}
 
     for box in result.boxes:
 
         class_id = int(box.cls[0])
-
         confidence = float(box.conf[0])
-
         class_name = road_model.names[class_id]
 
         damage_counts[class_name] = (
@@ -333,26 +306,21 @@ def assess_road_condition(result, road_model):
 
         damage_penalty += weight * confidence
 
-    # A capped heuristic score
     road_score = max(
         0,
         min(100, 100 - damage_penalty)
     )
 
     if road_score >= 80:
-
         condition = "Good"
 
     elif road_score >= 60:
-
         condition = "Fair"
 
     elif road_score >= 40:
-
         condition = "Poor"
 
     else:
-
         condition = "Severe"
 
     return road_score, condition, damage_counts
@@ -362,15 +330,13 @@ def assess_road_condition(result, road_model):
 # 8. APPLICATION TABS
 # ==================================================
 
-tab1, tab2, tab3, tab4 = st.tabs([
+tab1, tab2, tab3, tab4, tab5 = st.tabs([
 
     "🛣️ Road Detection",
-
     "⚡ EV Energy",
-
     "🌍 Route Comparison",
-
-    "📊 Green AI"
+    "📊 Green AI",
+    "🤖 GenAI Assistant"
 
 ])
 
@@ -465,6 +431,14 @@ with tab1:
                             )
                         )
 
+                        # Save actual detection results for Gemini
+                        st.session_state["road_ai_context"] = {
+                            "damage_regions": len(result.boxes),
+                            "damage_counts": counts,
+                            "road_score": round(road_score, 1),
+                            "condition": condition
+                        }
+
                         st.success(
                             f"Detected {len(result.boxes)} "
                             "damage region(s)."
@@ -480,8 +454,6 @@ with tab1:
                                 f"**{damage.replace('_', ' ').title()}**: "
                                 f"{count}"
                             )
-
-                        # ROAD CONDITION ASSESSMENT
 
                         st.divider()
 
@@ -546,6 +518,16 @@ with tab1:
 
                     else:
 
+                        st.session_state["road_ai_context"] = {
+                            "damage_regions": 0,
+                            "damage_counts": {},
+                            "road_score": None,
+                            "condition": (
+                                "No damage detected at the selected "
+                                "confidence threshold"
+                            )
+                        }
+
                         st.info(
                             "No road damage was detected at the selected "
                             "confidence threshold. This does not guarantee "
@@ -599,13 +581,17 @@ with tab2:
                 features
             )
 
-            total_energy = (
-                consumption * distance
-            )
+            total_energy = consumption * distance
 
-            st.subheader(
-                "Prediction Results"
-            )
+            # Save actual prediction for Gemini
+            st.session_state["ev_ai_context"] = {
+                "consumption_kwh_per_km": round(consumption, 3),
+                "distance_km": distance,
+                "total_energy_kwh": round(total_energy, 2),
+                "vehicle_details": features
+            }
+
+            st.subheader("Prediction Results")
 
             c1, c2, c3 = st.columns(3)
 
@@ -655,42 +641,28 @@ with tab3:
 
         ev_model = load_ev_model()
 
-        base_features, distance = get_ev_inputs(
-            "route"
-        )
+        base_features, distance = get_ev_inputs("route")
 
         scenarios = {
 
             "Eco driving scenario": {
-
                 "avg_driving_speed_kmh": 30,
-
                 "traffic_condition": 0,
-
                 "driving_style": 0,
-
                 "terrain_type": 0
             },
 
             "Normal driving scenario": {
-
                 "avg_driving_speed_kmh": 40,
-
                 "traffic_condition": 1,
-
                 "driving_style": 1,
-
                 "terrain_type": 1
             },
 
             "Heavy traffic / hilly scenario": {
-
                 "avg_driving_speed_kmh": 25,
-
                 "traffic_condition": 2,
-
                 "driving_style": 2,
-
                 "terrain_type": 2
             }
         }
@@ -704,13 +676,9 @@ with tab3:
 
             for name, changes in scenarios.items():
 
-                scenario_features = (
-                    base_features.copy()
-                )
+                scenario_features = base_features.copy()
 
-                scenario_features.update(
-                    changes
-                )
+                scenario_features.update(changes)
 
                 energy_per_km = predict_energy(
                     ev_model,
@@ -732,8 +700,11 @@ with tab3:
                     )
                 })
 
-            comparison_df = pd.DataFrame(
-                comparison
+            comparison_df = pd.DataFrame(comparison)
+
+            # Save actual comparison results for Gemini
+            st.session_state["route_ai_context"] = (
+                comparison_df.to_dict(orient="records")
             )
 
             st.subheader(
@@ -788,20 +759,9 @@ with tab4:
 
     c1, c2, c3 = st.columns(3)
 
-    c1.metric(
-        "Road model",
-        "YOLO11n"
-    )
-
-    c2.metric(
-        "Parameters",
-        "2.60 million"
-    )
-
-    c3.metric(
-        "Computational complexity",
-        "6.4 GFLOPs"
-    )
+    c1.metric("Road model", "YOLO11n")
+    c2.metric("Parameters", "2.60 million")
+    c3.metric("Computational complexity", "6.4 GFLOPs")
 
     st.subheader(
         "Road Model Test Performance"
@@ -810,24 +770,16 @@ with tab4:
     metrics = pd.DataFrame({
 
         "Metric": [
-
             "Precision",
-
             "Recall",
-
             "mAP50",
-
             "mAP50-95"
         ],
 
         "Score (%)": [
-
             55.38,
-
             45.99,
-
             47.18,
-
             23.66
         ]
 
@@ -853,29 +805,16 @@ with tab4:
 
     c1, c2, c3 = st.columns(3)
 
-    c1.metric(
-        "Preprocessing",
-        "1.2 ms"
-    )
-
-    c2.metric(
-        "Inference",
-        "3.5 ms"
-    )
-
-    c3.metric(
-        "Postprocessing",
-        "1.1 ms"
-    )
+    c1.metric("Preprocessing", "1.2 ms")
+    c2.metric("Inference", "3.5 ms")
+    c3.metric("Postprocessing", "1.1 ms")
 
     st.caption(
         "These are measurements from the Colab T4 evaluation. "
         "They are not measurements of the deployed application's hardware."
     )
 
-    st.subheader(
-        "Model Information"
-    )
+    st.subheader("Model Information")
 
     st.markdown("""
     **Road Damage Detection**
@@ -892,9 +831,7 @@ with tab4:
     - Target: Energy consumption in kWh/km.
     """)
 
-    st.subheader(
-        "Green AI Considerations"
-    )
+    st.subheader("Green AI Considerations")
 
     st.markdown("""
     - Lightweight YOLO11n architecture.
@@ -912,6 +849,212 @@ with tab4:
 
 
 # ==================================================
+# TAB 5: GENAI ASSISTANT
+# ==================================================
+
+with tab5:
+
+    st.header("🤖 EcoRoad-EV GenAI Assistant")
+
+    st.write(
+        "Ask questions about road damage, road condition, "
+        "EV energy predictions and driving scenarios."
+    )
+
+    st.info(
+        "The assistant uses your application's latest available "
+        "results to provide explanations."
+    )
+
+    # Get API key securely from Streamlit Secrets
+    try:
+
+        api_key = st.secrets["GEMINI_API_KEY"]
+
+    except Exception:
+
+        api_key = None
+
+    if not api_key:
+
+        st.error(
+            "Gemini API key not found. "
+            "Please configure GEMINI_API_KEY in Streamlit Secrets."
+        )
+
+    else:
+
+        try:
+
+            from google import genai
+
+            @st.cache_resource
+            def get_gemini_client(key):
+
+                return genai.Client(api_key=key)
+
+            client = get_gemini_client(api_key)
+
+            # Initialize chat history
+            if "gemini_messages" not in st.session_state:
+
+                st.session_state["gemini_messages"] = []
+
+            # Display previous messages
+            for message in st.session_state["gemini_messages"]:
+
+                with st.chat_message(message["role"]):
+
+                    st.markdown(message["content"])
+
+            # Chat input
+            user_question = st.chat_input(
+                "Ask EcoRoad-EV Assistant..."
+            )
+
+            if user_question:
+
+                st.session_state["gemini_messages"].append({
+                    "role": "user",
+                    "content": user_question
+                })
+
+                with st.chat_message("user"):
+
+                    st.markdown(user_question)
+
+                # Collect actual application results
+                app_context = {
+
+                    "road_detection": st.session_state.get(
+                        "road_ai_context",
+                        "No road detection has been performed yet."
+                    ),
+
+                    "ev_energy_prediction": st.session_state.get(
+                        "ev_ai_context",
+                        "No EV energy prediction has been performed yet."
+                    ),
+
+                    "route_comparison": st.session_state.get(
+                        "route_ai_context",
+                        "No route comparison has been performed yet."
+                    )
+                }
+
+                system_prompt = f"""
+You are EcoRoad-EV Assistant, an AI assistant for a
+Green AI capstone project.
+
+Your responsibilities:
+
+1. Explain road damage detection results.
+2. Explain the road condition assessment score.
+3. Explain EV energy consumption predictions.
+4. Compare driving scenarios.
+5. Explain Green AI and energy-efficient mobility.
+
+IMPORTANT RULES:
+
+- Use the application results provided below.
+- Never invent detection results, scores or predictions.
+- If a result is unavailable, clearly say so.
+- Explain technical concepts in simple language.
+- Clearly distinguish estimates from actual measurements.
+- The road condition score is a prototype heuristic,
+  not a certified engineering road rating.
+- EV energy predictions are model-based estimates,
+  not live vehicle measurements.
+- Route comparisons are illustrative scenarios,
+  not live GPS navigation.
+- Do not claim that the application measures actual
+  vehicle battery consumption.
+
+LATEST APPLICATION RESULTS:
+
+{app_context}
+"""
+
+                # Include recent conversation
+                recent_messages = st.session_state[
+                    "gemini_messages"
+                ][-10:]
+
+                conversation = "\n".join([
+
+                    f"{'User' if m['role'] == 'user' else 'Assistant'}: "
+                    f"{m['content']}"
+
+                    for m in recent_messages
+
+                ])
+
+                full_prompt = (
+                    system_prompt
+                    + "\n\nCONVERSATION:\n"
+                    + conversation
+                    + "\n\nAnswer the user's latest question."
+                )
+
+                with st.chat_message("assistant"):
+
+                    with st.spinner(
+                        "EcoRoad-EV Assistant is thinking..."
+                    ):
+
+                        try:
+
+                            response = client.models.generate_content(
+
+                                model="gemini-3.8-flash",
+
+                                contents=full_prompt
+
+                            )
+
+                            answer = response.text
+
+                            if not answer:
+
+                                answer = (
+                                    "I couldn't generate a response. "
+                                    "Please try again."
+                                )
+
+                            st.markdown(answer)
+
+                            st.session_state[
+                                "gemini_messages"
+                            ].append({
+
+                                "role": "assistant",
+                                "content": answer
+
+                            })
+
+                        except Exception as error:
+
+                            st.error(
+                                f"Gemini API error: {error}"
+                            )
+
+            if st.button(
+                "Clear Chat History",
+                key="clear_gemini_chat"
+            ):
+
+                st.session_state["gemini_messages"] = []
+
+                st.rerun()
+
+        except Exception as error:
+
+            st.error(
+                f"Could not initialize Gemini Assistant: {error}"
+            )
+
+
+# ==================================================
 # FOOTER
 # ==================================================
 
@@ -919,5 +1062,5 @@ st.divider()
 
 st.caption(
     "EcoRoad-EV | Green AI Capstone Project | "
-    "Computer Vision + Deep Learning + EV Energy Prediction"
+    "Computer Vision + Deep Learning + EV Energy Prediction + GenAI"
 )
