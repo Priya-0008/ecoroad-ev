@@ -7,3 +7,4 @@ pandas
 scikit-learn==1.6.1
 joblib
 opencv-python-headless
+google-genai
