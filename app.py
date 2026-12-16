@@ -52,9 +52,7 @@ EV_MODEL_PATH = "/tmp/ev_energy_model.pkl"
 
 @st.cache_resource
 def load_road_model():
-
     from ultralytics import YOLO
-
     return YOLO(ROAD_MODEL_PATH)
 
 
@@ -62,7 +60,6 @@ def load_road_model():
 def load_ev_model():
 
     if not os.path.exists(EV_MODEL_PATH):
-
         urllib.request.urlretrieve(
             EV_MODEL_URL,
             EV_MODEL_PATH
@@ -76,17 +73,9 @@ def load_ev_model():
 # ==================================================
 
 CITY_ROAD_TYPES = [
-    "Bangalore",
-    "Chennai",
-    "Delhi",
-    "Expressway",
-    "Ghat_Road",
-    "Highway_NH",
-    "Hill_Station",
-    "Hyderabad",
-    "Kolkata",
-    "Mumbai",
-    "Pune",
+    "Bangalore", "Chennai", "Delhi", "Expressway",
+    "Ghat_Road", "Highway_NH", "Hill_Station",
+    "Hyderabad", "Kolkata", "Mumbai", "Pune",
     "Rural_Road"
 ]
 
@@ -259,7 +248,7 @@ def get_ev_inputs(key_prefix="ev"):
 
 
 # ==================================================
-# 6. ENERGY PREDICTION FUNCTION
+# 6. ENERGY PREDICTION
 # ==================================================
 
 def predict_energy(ev_model, features):
@@ -299,10 +288,7 @@ def assess_road_condition(result, road_model):
             damage_counts.get(class_name, 0) + 1
         )
 
-        weight = severity_weights.get(
-            class_name,
-            15
-        )
+        weight = severity_weights.get(class_name, 15)
 
         damage_penalty += weight * confidence
 
@@ -313,13 +299,10 @@ def assess_road_condition(result, road_model):
 
     if road_score >= 80:
         condition = "Good"
-
     elif road_score >= 60:
         condition = "Fair"
-
     elif road_score >= 40:
         condition = "Poor"
-
     else:
         condition = "Severe"
 
@@ -327,7 +310,79 @@ def assess_road_condition(result, road_model):
 
 
 # ==================================================
-# 8. APPLICATION TABS
+# 8. GEMINI CLIENT AND RETRY FUNCTION
+# ==================================================
+
+@st.cache_resource
+def get_gemini_client(api_key):
+
+    from google import genai
+
+    return genai.Client(api_key=api_key)
+
+
+def generate_gemini_response(client, prompt):
+
+    # Primary model and fallback model
+    models_to_try = [
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite"
+    ]
+
+    last_error = None
+
+    for model_name in models_to_try:
+
+        for attempt in range(2):
+
+            try:
+
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt
+                )
+
+                if response.text:
+                    return response.text, model_name
+
+                last_error = "The model returned an empty response."
+
+            except Exception as error:
+
+                last_error = error
+                error_text = str(error).upper()
+
+                # Retry temporary server or rate-limit errors
+                temporary_error = any(
+                    code in error_text
+                    for code in [
+                        "503",
+                        "UNAVAILABLE",
+                        "429",
+                        "RESOURCE_EXHAUSTED",
+                        "500",
+                        "INTERNAL",
+                        "504",
+                        "DEADLINE_EXCEEDED"
+                    ]
+                )
+
+                if not temporary_error:
+                    raise
+
+                if attempt == 0:
+                    time.sleep(2)
+
+        # If primary model failed, try the fallback model
+        continue
+
+    raise RuntimeError(
+        f"Both Gemini models were unavailable. Last error: {last_error}"
+    )
+
+
+# ==================================================
+# 9. APPLICATION TABS
 # ==================================================
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -361,9 +416,7 @@ with tab1:
 
     if uploaded_file is not None:
 
-        image = Image.open(
-            uploaded_file
-        ).convert("RGB")
+        image = Image.open(uploaded_file).convert("RGB")
 
         st.image(
             image,
@@ -379,17 +432,14 @@ with tab1:
             if not os.path.exists(ROAD_MODEL_PATH):
 
                 st.error(
-                    "Road model not found. "
-                    "Check models/best.pt."
+                    "Road model not found. Check models/best.pt."
                 )
 
             else:
 
                 try:
 
-                    with st.spinner(
-                        "Analysing road image..."
-                    ):
+                    with st.spinner("Analysing road image..."):
 
                         road_model = load_road_model()
 
@@ -431,7 +481,6 @@ with tab1:
                             )
                         )
 
-                        # Save actual detection results for Gemini
                         st.session_state["road_ai_context"] = {
                             "damage_regions": len(result.boxes),
                             "damage_counts": counts,
@@ -440,26 +489,20 @@ with tab1:
                         }
 
                         st.success(
-                            f"Detected {len(result.boxes)} "
-                            "damage region(s)."
+                            f"Detected {len(result.boxes)} damage region(s)."
                         )
 
-                        st.subheader(
-                            "Detected Damage Details"
-                        )
+                        st.subheader("Detected Damage Details")
 
                         for damage, count in counts.items():
 
                             st.write(
-                                f"**{damage.replace('_', ' ').title()}**: "
-                                f"{count}"
+                                f"**{damage.replace('_', ' ').title()}**: {count}"
                             )
 
                         st.divider()
 
-                        st.subheader(
-                            "🌱 Road Condition Assessment"
-                        )
+                        st.subheader("🌱 Road Condition Assessment")
 
                         col1, col2 = st.columns(2)
 
@@ -470,9 +513,7 @@ with tab1:
                                 f"{road_score:.1f}/100"
                             )
 
-                            st.progress(
-                                road_score / 100
-                            )
+                            st.progress(road_score / 100)
 
                         with col2:
 
@@ -484,8 +525,8 @@ with tab1:
                         if condition == "Good":
 
                             st.success(
-                                "The detected damage has a "
-                                "relatively low heuristic severity score."
+                                "The detected damage has a relatively "
+                                "low heuristic severity score."
                             )
 
                         elif condition == "Fair":
@@ -498,15 +539,15 @@ with tab1:
                         elif condition == "Poor":
 
                             st.warning(
-                                "The detected damage has a "
-                                "higher heuristic severity score."
+                                "The detected damage has a higher "
+                                "heuristic severity score."
                             )
 
                         else:
 
                             st.error(
-                                "The detected damage has a "
-                                "very high heuristic severity score."
+                                "The detected damage has a very high "
+                                "heuristic severity score."
                             )
 
                         st.caption(
@@ -534,20 +575,16 @@ with tab1:
                             "that the road is damage-free."
                         )
 
-                        st.subheader(
-                            "Road Condition Assessment"
-                        )
+                        st.subheader("Road Condition Assessment")
 
                         st.write(
-                            "Score unavailable: the model did not "
-                            "detect any damage in this image."
+                            "Score unavailable: the model did not detect "
+                            "any damage in this image."
                         )
 
                 except Exception as error:
 
-                    st.error(
-                        f"Detection error: {error}"
-                    )
+                    st.error(f"Detection error: {error}")
 
 
 # ==================================================
@@ -556,9 +593,7 @@ with tab1:
 
 with tab2:
 
-    st.header(
-        "EV Energy Consumption Prediction"
-    )
+    st.header("EV Energy Consumption Prediction")
 
     st.write(
         "Estimate EV energy consumption using vehicle "
@@ -576,14 +611,10 @@ with tab2:
             type="primary"
         ):
 
-            consumption = predict_energy(
-                ev_model,
-                features
-            )
+            consumption = predict_energy(ev_model, features)
 
             total_energy = consumption * distance
 
-            # Save actual prediction for Gemini
             st.session_state["ev_ai_context"] = {
                 "consumption_kwh_per_km": round(consumption, 3),
                 "distance_km": distance,
@@ -628,9 +659,7 @@ with tab2:
 
 with tab3:
 
-    st.header(
-        "Energy-Aware Route Scenario Comparison"
-    )
+    st.header("Energy-Aware Route Scenario Comparison")
 
     st.warning(
         "These are illustrative driving scenarios, not live GPS "
@@ -702,14 +731,11 @@ with tab3:
 
             comparison_df = pd.DataFrame(comparison)
 
-            # Save actual comparison results for Gemini
             st.session_state["route_ai_context"] = (
                 comparison_df.to_dict(orient="records")
             )
 
-            st.subheader(
-                "Scenario Comparison Results"
-            )
+            st.subheader("Scenario Comparison Results")
 
             st.dataframe(
                 comparison_df,
@@ -724,22 +750,17 @@ with tab3:
             )
 
             best = comparison_df.loc[
-                comparison_df[
-                    "Trip energy (kWh)"
-                ].idxmin()
+                comparison_df["Trip energy (kWh)"].idxmin()
             ]
 
             st.success(
-                f"Lowest estimated energy: "
-                f"{best['Scenario']} "
+                f"Lowest estimated energy: {best['Scenario']} "
                 f"({best['Trip energy (kWh)']:.2f} kWh)."
             )
 
     except Exception as error:
 
-        st.error(
-            f"Scenario comparison error: {error}"
-        )
+        st.error(f"Scenario comparison error: {error}")
 
 
 # ==================================================
@@ -748,9 +769,7 @@ with tab3:
 
 with tab4:
 
-    st.header(
-        "Green AI Performance Dashboard"
-    )
+    st.header("Green AI Performance Dashboard")
 
     st.write(
         "The road damage detection system uses YOLO11n, "
@@ -763,9 +782,7 @@ with tab4:
     c2.metric("Parameters", "2.60 million")
     c3.metric("Computational complexity", "6.4 GFLOPs")
 
-    st.subheader(
-        "Road Model Test Performance"
-    )
+    st.subheader("Road Model Test Performance")
 
     metrics = pd.DataFrame({
 
@@ -791,13 +808,9 @@ with tab4:
         hide_index=True
     )
 
-    st.bar_chart(
-        metrics.set_index("Metric")
-    )
+    st.bar_chart(metrics.set_index("Metric"))
 
-    st.subheader(
-        "Measured Inference Speed"
-    )
+    st.subheader("Measured Inference Speed")
 
     st.write(
         "Evaluation performed on Google Colab Tesla T4 GPU."
@@ -866,13 +879,9 @@ with tab5:
         "results to provide explanations."
     )
 
-    # Get API key securely from Streamlit Secrets
     try:
-
         api_key = st.secrets["GEMINI_API_KEY"]
-
     except Exception:
-
         api_key = None
 
     if not api_key:
@@ -886,28 +895,17 @@ with tab5:
 
         try:
 
-            from google import genai
-
-            @st.cache_resource
-            def get_gemini_client(key):
-
-                return genai.Client(api_key=key)
-
             client = get_gemini_client(api_key)
 
-            # Initialize chat history
             if "gemini_messages" not in st.session_state:
-
                 st.session_state["gemini_messages"] = []
 
-            # Display previous messages
+            # Display conversation history
             for message in st.session_state["gemini_messages"]:
 
                 with st.chat_message(message["role"]):
-
                     st.markdown(message["content"])
 
-            # Chat input
             user_question = st.chat_input(
                 "Ask EcoRoad-EV Assistant..."
             )
@@ -920,10 +918,9 @@ with tab5:
                 })
 
                 with st.chat_message("user"):
-
                     st.markdown(user_question)
 
-                # Collect actual application results
+                # Get actual application results
                 app_context = {
 
                     "road_detection": st.session_state.get(
@@ -949,7 +946,7 @@ Green AI capstone project.
 Your responsibilities:
 
 1. Explain road damage detection results.
-2. Explain the road condition assessment score.
+2. Explain road condition assessment scores.
 3. Explain EV energy consumption predictions.
 4. Compare driving scenarios.
 5. Explain Green AI and energy-efficient mobility.
@@ -960,22 +957,20 @@ IMPORTANT RULES:
 - Never invent detection results, scores or predictions.
 - If a result is unavailable, clearly say so.
 - Explain technical concepts in simple language.
-- Clearly distinguish estimates from actual measurements.
+- Distinguish estimates from actual measurements.
 - The road condition score is a prototype heuristic,
   not a certified engineering road rating.
 - EV energy predictions are model-based estimates,
   not live vehicle measurements.
 - Route comparisons are illustrative scenarios,
   not live GPS navigation.
-- Do not claim that the application measures actual
-  vehicle battery consumption.
+- Do not claim actual vehicle battery measurements.
 
 LATEST APPLICATION RESULTS:
 
 {app_context}
 """
 
-                # Include recent conversation
                 recent_messages = st.session_state[
                     "gemini_messages"
                 ][-10:]
@@ -1004,24 +999,18 @@ LATEST APPLICATION RESULTS:
 
                         try:
 
-                            response = client.models.generate_content(
-
-                                model="gemini-3.8-flash",
-
-                                contents=full_prompt
-
+                            answer, selected_model = (
+                                generate_gemini_response(
+                                    client,
+                                    full_prompt
+                                )
                             )
 
-                            answer = response.text
-
-                            if not answer:
-
-                                answer = (
-                                    "I couldn't generate a response. "
-                                    "Please try again."
-                                )
-
                             st.markdown(answer)
+
+                            st.caption(
+                                f"Powered by {selected_model}"
+                            )
 
                             st.session_state[
                                 "gemini_messages"
@@ -1035,7 +1024,12 @@ LATEST APPLICATION RESULTS:
                         except Exception as error:
 
                             st.error(
-                                f"Gemini API error: {error}"
+                                f"Gemini Assistant error: {error}"
+                            )
+
+                            st.info(
+                                "If the service is temporarily busy, "
+                                "please wait a little and try again."
                             )
 
             if st.button(
@@ -1044,7 +1038,6 @@ LATEST APPLICATION RESULTS:
             ):
 
                 st.session_state["gemini_messages"] = []
-
                 st.rerun()
 
         except Exception as error:
