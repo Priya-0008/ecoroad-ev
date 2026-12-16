@@ -323,7 +323,6 @@ def get_gemini_client(api_key):
 
 def generate_gemini_response(client, prompt):
 
-    # Primary model and fallback model
     models_to_try = [
         "gemini-3.8-flash",
         "gemini-3.5-flash-lite"
@@ -352,7 +351,6 @@ def generate_gemini_response(client, prompt):
                 last_error = error
                 error_text = str(error).upper()
 
-                # Retry temporary server or rate-limit errors
                 temporary_error = any(
                     code in error_text
                     for code in [
@@ -372,9 +370,6 @@ def generate_gemini_response(client, prompt):
 
                 if attempt == 0:
                     time.sleep(2)
-
-        # If primary model failed, try the fallback model
-        continue
 
     raise RuntimeError(
         f"Both Gemini models were unavailable. Last error: {last_error}"
@@ -619,6 +614,11 @@ with tab2:
                 "consumption_kwh_per_km": round(consumption, 3),
                 "distance_km": distance,
                 "total_energy_kwh": round(total_energy, 2),
+                "battery_capacity_kwh": features["battery_capacity_kWh"],
+                "battery_usage_percent": round(
+                    (total_energy / features["battery_capacity_kWh"]) * 100,
+                    2
+                ),
                 "vehicle_details": features
             }
 
@@ -639,6 +639,11 @@ with tab2:
             c3.metric(
                 "Estimated trip energy",
                 f"{total_energy:.2f} kWh"
+            )
+
+            st.metric(
+                "Estimated battery usage",
+                f"{(total_energy / features['battery_capacity_kWh']) * 100:.1f}%"
             )
 
             st.info(
@@ -900,7 +905,6 @@ with tab5:
             if "gemini_messages" not in st.session_state:
                 st.session_state["gemini_messages"] = []
 
-            # Display conversation history
             for message in st.session_state["gemini_messages"]:
 
                 with st.chat_message(message["role"]):
@@ -920,7 +924,6 @@ with tab5:
                 with st.chat_message("user"):
                     st.markdown(user_question)
 
-                # Get actual application results
                 app_context = {
 
                     "road_detection": st.session_state.get(
@@ -951,6 +954,42 @@ Your responsibilities:
 4. Compare driving scenarios.
 5. Explain Green AI and energy-efficient mobility.
 
+IMPORTANT DATA MAPPINGS:
+
+The application uses these exact numeric mappings.
+You MUST follow them whenever interpreting EV parameters.
+
+1. driving_style:
+   0 = Eco
+   1 = Normal
+   2 = Sport
+
+2. traffic_condition:
+   0 = Free
+   1 = Moderate
+   2 = Heavy
+
+3. terrain_type:
+   0 = Flat
+   1 = Mild Hills
+   2 = Hilly
+
+4. ac_usage:
+   0 = Off
+   1 = On
+
+CRITICAL MAPPING RULE:
+
+- driving_style = 0 ALWAYS means Eco.
+- driving_style = 1 ALWAYS means Normal.
+- driving_style = 2 ALWAYS means Sport.
+- NEVER describe driving_style = 0 as Normal or Gentle.
+- NEVER interchange these numeric mappings.
+- When explaining numeric values, translate them using
+  the mappings above.
+- If a value is missing, say it is unavailable.
+- Do not guess a categorical value.
+
 IMPORTANT RULES:
 
 - Use the application results provided below.
@@ -965,10 +1004,15 @@ IMPORTANT RULES:
 - Route comparisons are illustrative scenarios,
   not live GPS navigation.
 - Do not claim actual vehicle battery measurements.
+- Do not claim that road damage directly changed the
+  predicted EV consumption unless a validated comparison
+  has actually been performed.
 
 LATEST APPLICATION RESULTS:
 
 {app_context}
+
+Answer accurately using the available information.
 """
 
                 recent_messages = st.session_state[
